@@ -20,11 +20,12 @@ module.exports = async (req, res) => {
     if (!r.ok) return send(r.status === 401 ? 503 : 502, { error: 'yes24 ' + r.status });
     const list = (await r.json())?.data?.items || [];
     const items = list
-      .filter(b => id || /국내도서|외국도서/.test(b.goodsType || b.goodsSortNm || '') && b.adultYn !== 'Y')
+      .filter(b => id || (/^(국내|외국)도서/.test(b.goodsSortNm || '') && b.adultYn !== 'Y'))
       .slice(0, 15)
       .map(b => {
-        const mm = Math.max(...[b.width, b.length, b.height].map(n => parseFloat(n) || 0));
-        return { goods: Number(b.itemId), title: b.title, author: (b.author || '').replace(/ (저|지음)$/, ''), publisher: b.publisher || '', pages: Number(b.pages) || 0, mm: mm >= 100 && mm <= 400 ? mm : 200 };
+        const mm = Number(b.length) || 0;
+        const author = (b.author || '').split('/').filter(a => !/\s(역|공역|등역|옮김|번역|감수|그림|각색|해설)$|\((TRN|ILT)\)$/.test(a.trim())).map(a => a.trim().replace(/\s+(원저|공저|등저|저|지음|글|글,그림|편저|편|엮음|만화)$/, '')).join(', ') || b.author || '';
+        return { goods: Number(b.itemId), title: b.title, author, publisher: b.publisher || '', pages: Number(b.pages) || 0, mm: mm >= 100 && mm <= 400 ? mm : 200 };
       });
     send(200, { items }, true);
   } catch {
