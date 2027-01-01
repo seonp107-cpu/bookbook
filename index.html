@@ -389,10 +389,13 @@ function calendar() {
 }
 
 /* ---------- 책 추가 ---------- */
+// PC 주소(/product/goods/번호)와 모바일 주소(/goods/detail/번호)를 모두 읽는다.
+const goodsNo = s => s.match(/goods\/(?:detail\/)?(\d+)/i)?.[1];
+let typed = '';
 let q = '', hits = null, state = '', draft = null, seq = 0;
 const res = (b, act) => `${cover(b, 'width:62px;flex:none;align-self:flex-start', 'span')}<span class="t"><b>${esc(b.title)}</b><small>${esc([b.author, b.publisher].filter(Boolean).join(', '))}</small><span class="row">${b.pages ? `<span class="stamp s">${won(b.pages)}쪽</span>` : '<span></span>'}<u>${act}</u></span></span>`;
 function add() {
-  view.innerHTML = `<header class="label"><div class="row mid"><h1>책 추가</h1><a class="ic" href="#home" aria-label="닫기">${X}</a></div><form class="find" role="search"><label for="q" class="sr">제목, 저자 또는 예스24 링크</label><input id="q" type="search" enterkeyhint="search" placeholder="제목이나 저자" autocomplete="off" value="${esc(q)}"></form></header><div id="hits"></div>`;
+  view.innerHTML = `<header class="label"><div class="row mid"><h1>책 추가</h1><a class="ic" href="#home" aria-label="닫기">${X}</a></div><form class="find" role="search"><label for="q" class="sr">제목, 저자 또는 예스24 링크</label><input id="q" type="search" enterkeyhint="search" placeholder="제목 또는 예스24 주소" autocomplete="off" value="${esc(q)}"></form></header><div id="hits"></div>`;
   const inp = $('#q'); let t;
   inp.oninput = () => { q = inp.value; clearTimeout(t); t = setTimeout(search, 450); };
   $('.find').onsubmit = e => { e.preventDefault(); clearTimeout(t); search(); inp.blur(); };
@@ -400,27 +403,27 @@ function add() {
 }
 function list() {
   const box = $('#hits'); if (!box) return;
-  const link = q.match(/goods\/(\d+)/)?.[1];
+  const link = goodsNo(q);
   box.innerHTML = (link ? `<div class="msg"><p>예스24 링크네요. 이 책의 실제 표지와 책등을 가져올게요.</p><p><button class="cta" data-link="${link}">이 책으로 추가하기</button></p></div>`
     : state === 'wait' ? '<p class="note" style="margin-top:18px">찾는 중이에요…</p>'
-    : state === 'off' ? '<div class="msg"><p><b>여기서는 제목 검색을 쓸 수 없어요.</b></p><p>예스24에서 책을 찾아 상품 페이지 주소를 위 칸에 붙여넣으세요. 실제 표지와 책등이 들어가요.</p></div>'
+    : state === 'off' ? `<div class="msg"><p>1. 아래 버튼으로 예스24에서 책을 찾아 여세요.</p><p>2. 그 책의 주소를 복사해 위 칸에 붙여넣으세요.</p><p><a class="cta" target="_blank" rel="noopener" href="https://www.yes24.com/product/search?domain=BOOK&query=${encodeURIComponent(q.trim())}">예스24에서 찾기</a></p></div>`
     : state === 'err' ? '<div class="msg"><p>예스24에서 답을 받지 못했어요. 잠시 뒤 다시 찾아 주세요.</p></div>'
-    : hits ? (hits.length ? hits.map((b, i) => `<button class="res" data-i="${i}">${res({ ...b, id: 'h' + i }, '고르기')}</button>`).join('') : '<p class="note" style="margin-top:18px">찾은 책이 없어요. 제목을 짧게 줄여 보세요.</p>') : '<p class="note" style="margin-top:18px">예스24 상품 페이지 주소를 붙여넣어도 돼요.</p>')
+    : hits ? (hits.length ? hits.map((b, i) => `<button class="res" data-i="${i}">${res({ ...b, id: 'h' + i }, '고르기')}</button>`).join('') : '<p class="note" style="margin-top:18px">찾은 책이 없어요. 제목을 짧게 줄여 보세요.</p>') : '<p class="note" style="margin-top:18px">제목을 적으면 예스24에서 찾는 버튼이 나와요. 책 주소를 붙여넣으면 실제 표지와 책등이 들어가요.</p>')
     + '<p style="margin-top:18px;font-size:14px;color:var(--mute)">찾는 책이 없나요? <button id="man" style="border:0;background:none;padding:10px 4px;text-decoration:underline">직접 입력하기</button></p>' + credit();
   $$('[data-i]', box).forEach(b => b.onclick = () => begin(hits[b.dataset.i]));
-  if ($('[data-link]', box)) $('[data-link]', box).onclick = () => begin({ goods: +link, manual: true });
+  if ($('[data-link]', box)) $('[data-link]', box).onclick = () => begin({ goods: +link, title: typed, manual: true });
   $('#man').onclick = () => begin({ title: q.trim(), manual: true });
 }
 async function search() {
   const s = q.trim(), me = ++seq;
-  if (!s || /goods\/\d+/.test(s)) { hits = null; state = ''; return list(); }
+  if (!s || goodsNo(s)) { hits = null; state = ''; return list(); }
   state = 'wait'; list();
   let st = '', h = null;
   try {
     const r = await fetch('api/search?q=' + encodeURIComponent(s)), json = r.headers.get('content-type')?.includes('json');
     if (!json || r.status === 503) st = 'off'; else if (!r.ok) st = 'err'; else h = (await r.json()).items;
   } catch { st = location.protocol === 'file:' ? 'off' : 'err'; }
-  if (me === seq) { state = st; hits = h; list(); }
+  if (me === seq) { if (st === 'off') typed = s; state = st; hits = h; list(); }
 }
 async function begin(b) {
   draft = { id: 'draft', goods: 0, title: '', author: '', publisher: '', pages: 0, mm: 200, font: 'G', genres: [], status: 'reading', ...b, spine: 0, ratio: 0 };
@@ -443,14 +446,14 @@ function fresh() {
   wireChips(b, () => { pull(); redraw(); });
   $$('[data-s]').forEach(x => x.onclick = () => { pull(); b.status = x.dataset.s; redraw(); });
   ['ft', 'fa'].forEach(i => { if ($('#' + i)) $('#' + i).oninput = () => { pull(); $('.tag h1').textContent = b.title || '새 책'; $('.tag p').textContent = [b.author, b.publisher].filter(Boolean).join(', '); }; });
-  if ($('#fl')) $('#fl').onchange = async e => { const g = e.target.value.match(/goods\/(\d+)/)?.[1]; if (!g) return toast('예스24 상품 주소가 아니에요'); pull(); b.goods = +g; Object.assign(b, await measure(b.goods)); redraw(); };
+  if ($('#fl')) $('#fl').onchange = async e => { const g = goodsNo(e.target.value); if (!g) return toast('예스24 상품 주소가 아니에요'); pull(); b.goods = +g; Object.assign(b, await measure(b.goods)); redraw(); };
   $('#ok').onclick = () => {
     pull(); if (!b.title) { toast('제목을 적어 주세요'); return $('#ft')?.focus(); }
     if (!b.pages && b.status === 'reading') { toast('총 쪽수를 적어 주세요'); return $('#pages').focus(); }
     const same = b.goods && db.books.find(k => k.goods === b.goods); if (same && !confirm('이미 있는 책이에요. 한 번 더 추가할까요?')) return;
     const { manual, ...n } = b; n.id = 'b' + Date.now().toString(36); n.quotes = []; n.logs = []; n.page = n.status === 'done' ? n.pages : 0;
     if (n.status === 'reading') { n.start = today(); delete n.end; } else if (n.status === 'done') { n.end ||= today(); if (!n.start || n.start > n.end) n.start = n.end; } else { delete n.start; delete n.end; }
-    db.books.push(n); save(); draft = null; hits = null; q = ''; state = ''; homeMonth = null; toast('추가했어요'); go(n.status === 'done' ? '#shelf' : n.status === 'want' ? '#want' : '#home');
+    db.books.push(n); save(); draft = null; hits = null; typed = ''; q = ''; state = ''; homeMonth = null; toast('추가했어요'); go(n.status === 'done' ? '#shelf' : n.status === 'want' ? '#want' : '#home');
   };
 }
 
@@ -481,7 +484,7 @@ function book(b) {
   const dates = () => { const s = $('#ds')?.value || b.start, e = $('#de')?.value || b.end; if (e && s > e) { toast('시작한 날이 다 읽은 날보다 늦어요'); return redraw(); } b.start = s; if (b.status === 'done') b.end = e; redraw(); };
   if ($('#ds')) $('#ds').onchange = dates; if ($('#de')) $('#de').onchange = dates;
   $('#tp').onchange = e => { b.pages = parseInt(e.target.value, 10) || 0; b.page = b.status === 'done' ? b.pages : Math.min(b.page, b.pages); redraw(); };
-  if ($('#fl')) $('#fl').onchange = async e => { const g = e.target.value.match(/goods\/(\d+)/)?.[1]; if (!g) return toast('예스24 상품 주소가 아니에요'); b.goods = +g; Object.assign(b, await measure(b.goods)); redraw(); };
+  if ($('#fl')) $('#fl').onchange = async e => { const g = goodsNo(e.target.value); if (!g) return toast('예스24 상품 주소가 아니에요'); b.goods = +g; Object.assign(b, await measure(b.goods)); redraw(); };
   $$('[data-q]').forEach(x => x.onclick = () => { if (confirm('이 문장을 지울까요?')) { b.quotes.splice(+x.dataset.q, 1); redraw(); } });
   $('#qf').onsubmit = e => { e.preventDefault(); const t = $('#qt').value.trim(); if (t) { b.quotes.push({ d: today(), p: b.status === 'reading' ? b.page : 0, t }); redraw(); } };
 }
