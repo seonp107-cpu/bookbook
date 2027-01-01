@@ -59,7 +59,7 @@ h2{font-size:14px}
 .board{border-bottom:1px solid var(--ink)}
 
 /* 쌓기 */
-.stack{display:flex;flex-direction:column;align-items:center;margin-top:44px}
+.stack{display:flex;flex-direction:column;align-items:center;margin-top:36px}
 .flat{position:relative;display:block;text-decoration:none;flex:none}
 .flat .face{position:relative;display:block;width:100%;overflow:hidden;background:#E4E3DE}
 .flat .face img{position:absolute;left:0;top:100%;transform-origin:0 0;transform:rotate(-90deg);max-width:none}
@@ -72,10 +72,10 @@ h2{font-size:14px}
 
 /* 홈 */
 .sec{margin-top:40px}.sec>h2,.half h2{margin-bottom:12px}
-.now{display:flex;gap:16px}.now+.now{margin-top:24px}
-.now .t{flex:1;display:flex;flex-direction:column}
-.bar{height:5px;border:1px solid var(--ink);margin:auto 0 8px}.bar i{display:block;height:100%;background:var(--ink)}
-.now .ghost{margin-top:12px}
+.h{font-size:22px;line-height:1.3;letter-spacing:-.04em}.sec.big{margin-top:56px}.sec.big .h{margin:0}
+.prog a{display:block;text-decoration:none;padding:16px 0;border-bottom:1px solid var(--hair)}.prog .row{align-items:baseline}
+.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.prog u{color:var(--ink);text-underline-offset:4px}
+.bar{height:5px;border:1px solid var(--ink);margin:8px 0;display:block}.bar i{display:block;height:100%;background:var(--ink)}
 .half{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .half a{display:block;text-decoration:none}
 .yr{font-size:38px;line-height:1;letter-spacing:-.06em}.yr small{font-size:14px;letter-spacing:0;color:var(--mute)}
@@ -86,7 +86,7 @@ details{margin-top:36px;border-top:1px solid var(--ink)}summary{min-height:48px;
 .num{width:72px;height:44px;border:0;border-bottom:1px solid var(--ink);background:none;text-align:center;font-size:18px;padding:0}
 
 /* 책장 */
-.seg{display:flex;gap:2px;margin:12px 0 0 -12px}
+.seg{display:flex;gap:2px;margin:8px 0 0 -12px}
 .seg button{height:44px;border:0;background:none;padding:0}
 .seg span{padding:3px 12px;border-radius:99px}.seg [aria-pressed=true] span{background:var(--ink);color:var(--bg)}
 .idx{display:flex;gap:16px;padding-top:28px}
@@ -150,6 +150,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:28px;border:0;border-radiu
 #toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none;z-index:20;white-space:nowrap}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.label+.sec.big{margin-top:28px}
 </style>
 </head>
 <body>
@@ -236,6 +237,8 @@ const md = s => { if (!s) return ''; const d = parse(s); return `${d.getMonth() 
 const sum = a => a.reduce((x, b) => x + (b.pages || 0), 0);
 const byEnd = (a, b) => (b.end || '').localeCompare(a.end || '');
 const done = () => db.books.filter(b => b.status === 'done').sort(byEnd);
+const reading = () => db.books.filter(b => b.status === 'reading').sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+const pc = b => b.pages ? Math.round(b.page / b.pages * 100) : 0;
 const find = id => db.books.find(b => b.id === id);
 let tt; const toast = m => { const t = $('#toast'); t.textContent = m; t.className = 'on'; clearTimeout(tt); tt = setTimeout(() => t.className = '', 2200); };
 const go = h => { location.hash = h; };
@@ -313,17 +316,20 @@ function home() {
   // 이번 달에 다 읽은 책이 아직 없으면 가장 최근 달의 더미를 보여 준다.
   const ym = homeMonth || (all.some(b => b.end?.startsWith(now)) ? now : all.find(b => b.end && b.end.slice(0, 7) <= now)?.end.slice(0, 7) || now);
   const [y, m] = ym.split('-').map(Number), mine = all.filter(b => b.end?.startsWith(ym)), year = all.filter(b => b.end?.startsWith(y + '-'));
-  const read = db.books.filter(b => b.status === 'reading'), want = db.books.filter(b => b.status === 'want'), left = db.goal - year.length, W = width();
+  const read = reading(), want = db.books.filter(b => b.status === 'want'), left = db.goal - year.length, W = width();
   const say = db.books.flatMap(b => b.quotes.map(k => ({ ...k, b }))).sort((a, z) => (z.d || '').localeCompare(a.d || ''))[0];
-  view.innerHTML = `<header class="label big"><div class="row mid"><h1>${m}월의 책</h1><div style="display:flex;margin-right:-12px"><button class="ic" data-m="-1" aria-label="이전 달">${L}</button><button class="ic" data-m="1" aria-label="다음 달" ${ym >= now ? 'disabled' : ''}>${R}</button></div></div><div class="meta"><span>다 읽은 책 ${mine.length}권</span><span>${won(sum(mine))}쪽</span></div></header>
-  <div class="stack board">${mine.map((b, i) => flat(b, Math.round(W * (mine.length > 1 ? .76 + .24 * i / (mine.length - 1) : .94)), true)).join('') || '<p class="note" style="padding:36px 0">이 달에는 다 읽은 책이 없어요</p>'}</div>
-  <section class="sec"><h2>읽는 중</h2>${read.map(b => { const p = b.pages ? Math.round(b.page / b.pages * 100) : 0; return `<div class="now">${cover(b, 'width:84px;flex:none;align-self:flex-start')}<div class="t"><p style="font-size:16px">${esc(b.title)}</p><p class="note" style="margin-bottom:12px">${esc(b.author)}</p><div class="bar"><i style="width:${p}%"></i></div><div class="row"><span>${won(b.page)}/${won(b.pages)}쪽</span><span>${p}%</span></div><a class="ghost" href="#log-${b.id}">쪽수 기록하기</a></div></div>`; }).join('') || '<p class="note" style="margin-bottom:12px">지금 읽는 책이 없어요.</p><a class="ghost" href="#add">읽을 책 고르기</a>'}</section>
+  const pile = (B, none) => `<div class="stack board">${B.map((b, i) => flat(b, Math.round(W * (B.length > 1 ? .76 + .24 * i / (B.length - 1) : .94)), true)).join('') || none}</div>`;
+  view.innerHTML = `<header class="label big"><h1>읽는 중</h1><div class="meta"><span>${read.length}권</span><a href="#add">책 추가</a></div></header>
+  ${pile(read, '<p class="note" style="padding:36px 0">읽기 시작한 책이 여기에 쌓여요</p>')}
+  <div class="prog">${read.map(b => `<a href="#log-${b.id}"><span class="row"><span class="nm">${esc(b.title)}</span><span>${pc(b)}%</span></span><span class="bar"><i style="width:${pc(b)}%"></i></span><span class="row note"><span>${won(b.page)}/${won(b.pages)}쪽</span><u>기록하기</u></span></a>`).join('')}</div>
+  <section class="sec big"><div class="row mid"><h2 class="h">${m}월에 다 읽은 책</h2><div style="display:flex;margin-right:-12px"><button class="ic" data-m="-1" aria-label="이전 달">${L}</button><button class="ic" data-m="1" aria-label="다음 달" ${ym >= now ? 'disabled' : ''}>${R}</button></div></div><div class="meta" style="margin:0"><span>${mine.length}권</span><span>${won(sum(mine))}쪽</span></div>
+  ${pile(mine, '<p class="note" style="padding:36px 0">이 달에는 다 읽은 책이 없어요</p>')}</section>
   <section class="sec half"><div><h2>${y}년</h2><p class="yr">${year.length}<small> / ${db.goal}권</small></p><p class="note" style="margin-top:8px">${left > 0 ? `${left}권 남음` : '목표를 채웠어요'}</p></div><a href="#want"><h2>읽고 싶은 책 ${want.length}</h2><div class="mini">${want.slice(0, 2).map(b => cover(b, '', 'span')).join('') || '<span class="note">아직 없어요</span>'}</div></a></section>
   ${say ? `<section class="sec"><h2>남긴 문장</h2><a class="say" href="#book-${say.b.id}">“${esc(say.t)}”<small>${esc(say.b.title)}${say.p ? ', ' + won(say.p) + '쪽' : ''}</small></a></section>` : ''}
   <details><summary>목표와 데이터 관리</summary><div class="set"><label for="goal">한 해 목표</label><input class="num" id="goal" inputmode="numeric" value="${db.goal}"><span>권</span></div>
   <p class="note" style="margin:12px 0">기록은 이 브라우저에만 저장돼요. 기기를 바꾸기 전에 백업 파일을 받아 두세요.</p>
   <div class="set"><button class="ghost" id="exp">백업 받기</button><button class="ghost" id="imp">백업 불러오기</button><input type="file" id="file" accept="application/json,.json" hidden>${db.sample ? '<button class="ghost" id="clr">예시 책 비우기</button>' : ''}</div>${db.sample ? '<p class="note" style="margin-top:10px">지금 보이는 책과 날짜는 시안에 있던 예시예요.</p>' : ''}</details>${credit()}`;
-  $$('[data-m]').forEach(b => b.onclick = () => { homeMonth = shift(ym, +b.dataset.m); home(); });
+  $$('[data-m]').forEach(b => b.onclick = () => { homeMonth = shift(ym, +b.dataset.m); const y = view.scrollTop; home(); view.scrollTop = y; });
   $('#goal').onchange = e => { const n = parseInt(e.target.value, 10); if (n > 0) { db.goal = n; save(); } home(); };
   $('#exp').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(db, null, 1)], { type: 'application/json' })); a.download = `독서기록-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $('#imp').onclick = () => $('#file').click();
@@ -342,10 +348,10 @@ function clean(j) {
 /* ---------- 책장 ---------- */
 const CHO = 'ㄱㄱㄴㄷㄷㄹㅁㅂㅂㅅㅅㅇㅈㅈㅊㅋㅌㅍㅎ';
 const cho = t => { const n = t.charCodeAt(0) - 0xAC00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : 'A'; };
-function shelf() {
-  const B = done(), mode = db.shelf, W = width(); let body = '';
-  if (!B.length) body = '<p class="note" style="padding:48px 0;text-align:center">다 읽은 책이 여기에 꽂혀요</p>';
-  else if (mode === 'cov') {
+// 한 구역의 책을 고른 보기 방법으로 늘어놓는다.
+function rack(B, mode) {
+  const W = width(); let body = '';
+  if (mode === 'cov') {
     const S = [...B].sort((a, b) => (cho(a.title) === 'A') - (cho(b.title) === 'A') || a.title.localeCompare(b.title, 'ko')), g = [];
     S.forEach(b => { const k = cho(b.title); if (g.at(-1)?.k !== k) g.push({ k, v: [] }); g.at(-1).v.push(b); });
     body = `<div class="idx"><nav aria-label="제목순">${g.map(x => `<h2>${x.k}</h2><div>${x.v.map(b => `<a href="#book-${b.id}">${esc(b.title)}</a>`).join('')}</div>`).join('')}</nav><div class="covers">${S.map(b => cover(b)).join('')}</div></div>`;
@@ -355,8 +361,14 @@ function shelf() {
     B.forEach(b => { const h = Math.round(Math.min(Math.max(b.mm || 200, 150), 260) * 1.15), w = Math.max(b.goods && b.spine ? 10 : 20, Math.round(h * thick(b))); if (used + w > W) { rows.push(row = []); used = 0; } used += w; row.push(spine(b, h)); });
     body = rows.map(r => `<div class="upr board">${r.join('')}</div>`).join('') + `<div class="names">${B.map(b => `<a href="#book-${b.id}">${esc(b.title)}</a>`).join('')}</div>`;
   } else body = `<div class="stack board">${B.map((b, i) => `<div style="transform:translateX(${[0, -8, 6, -4, 9, -6, 3][i % 7]}px)">${flat(b, Math.round(W * .88 * Math.min(Math.max(b.mm || 200, 150), 245) / 245), false)}</div>`).join('')}</div>`;
+  return body;
+}
+function shelf() {
+  const mode = db.shelf;
+  const part = (t, B, none, pages) => `<section class="sec big"><h2 class="h">${t}</h2><div class="meta" style="margin:4px 0 0"><span>${B.length}권</span>${pages ? `<span>${won(sum(B))}쪽</span>` : ''}</div>${B.length ? rack(B, mode) : `<p class="note" style="padding:28px 0 0">${none}</p>`}</section>`;
+
   const seg = [['cov', '표지'], ['up', '세우기'], ['flat', '쌓기']];
-  view.innerHTML = `<header class="label"><h1>다 읽은 책</h1><div class="meta"><span>${B.length}권</span><span>${won(sum(B))}쪽</span></div><div class="seg" role="group" aria-label="보기 방법">${seg.map(([k, t]) => `<button data-k="${k}" aria-pressed="${mode === k}"><span>${t}</span></button>`).join('')}</div></header>${body}${credit()}`;
+  view.innerHTML = `<header class="label"><h1>책장</h1><div class="seg" role="group" aria-label="보기 방법">${seg.map(([k, t]) => `<button data-k="${k}" aria-pressed="${mode === k}"><span>${t}</span></button>`).join('')}</div></header>${part('읽는 중', reading(), '읽기 시작한 책이 여기에 꽂혀요')}${part('다 읽은 책', done(), '다 읽은 책이 여기에 꽂혀요', true)}${credit()}`;
   $$('[data-k]').forEach(b => b.onclick = () => { db.shelf = b.dataset.k; save(); shelf(); $(`[data-k=${db.shelf}]`).focus(); });
 }
 
@@ -408,7 +420,7 @@ function list() {
     : state === 'wait' ? '<p class="note" style="margin-top:18px">찾는 중이에요…</p>'
     : state === 'off' ? `<div class="msg"><p>1. 아래 버튼으로 예스24에서 책을 찾아 여세요.</p><p>2. 그 책의 주소를 복사해 위 칸에 붙여넣으세요.</p><p><a class="cta" target="_blank" rel="noopener" href="https://www.yes24.com/product/search?domain=BOOK&query=${encodeURIComponent(q.trim())}">예스24에서 찾기</a></p></div>`
     : state === 'err' ? '<div class="msg"><p>예스24에서 답을 받지 못했어요. 잠시 뒤 다시 찾아 주세요.</p></div>'
-    : hits ? (hits.length ? hits.map((b, i) => `<button class="res" data-i="${i}">${res({ ...b, id: 'h' + i }, '고르기')}</button>`).join('') : '<p class="note" style="margin-top:18px">찾은 책이 없어요. 제목을 짧게 줄여 보세요.</p>') : '<p class="note" style="margin-top:18px">제목을 적으면 예스24에서 찾는 버튼이 나와요. 책 주소를 붙여넣으면 실제 표지와 책등이 들어가요.</p>')
+    : hits ? (hits.length ? hits.map((b, i) => `<button class="res" data-i="${i}">${res({ ...b, id: 'h' + i }, '고르기')}</button>`).join('') : '<p class="note" style="margin-top:18px">찾은 책이 없어요. 제목을 짧게 줄여 보세요.</p>') : '<p class="note" style="margin-top:18px">제목이나 저자를 적거나, 예스24 책 주소를 붙여넣으세요.</p>')
     + '<p style="margin-top:18px;font-size:14px;color:var(--mute)">찾는 책이 없나요? <button id="man" style="border:0;background:none;padding:10px 4px;text-decoration:underline">직접 입력하기</button></p>' + credit();
   $$('[data-i]', box).forEach(b => b.onclick = () => begin(hits[b.dataset.i]));
   if ($('[data-link]', box)) $('[data-link]', box).onclick = () => begin({ goods: +link, title: typed, manual: true });
@@ -426,8 +438,14 @@ async function search() {
   if (me === seq) { if (st === 'off') typed = s; state = st; hits = h; list(); }
 }
 async function begin(b) {
-  draft = { id: 'draft', goods: 0, title: '', author: '', publisher: '', pages: 0, mm: 200, font: 'G', genres: [], status: 'reading', ...b, spine: 0, ratio: 0 };
-  Object.assign(draft, await measure(draft.goods)); go('#new');
+  const me = draft = { id: 'draft', goods: 0, title: '', author: '', publisher: '', pages: 0, mm: 200, font: 'G', genres: [], status: 'reading', ...b, spine: 0, ratio: 0 };
+  // 주소로 추가한 책은 제목·저자·출판사·쪽수를 서버에서 받아 채운다. 서버가 없으면 직접 적는다.
+  const info = b.manual && b.goods ? fetch('api/search?id=' + b.goods).then(r => r.ok && r.headers.get('content-type')?.includes('json') ? r.json() : null).then(j => j?.items?.[0]).catch(() => null) : null;
+  toast('책 정보를 가져오는 중이에요');
+  const [size, got] = await Promise.all([measure(me.goods), info]);
+  if (draft !== me) return;
+  if (got) Object.assign(me, got, { manual: false });
+  Object.assign(me, size); go('#new');
 }
 const GEN = ['한국소설', '외국소설', 'SF', '에세이', '시', '인문', '사회', '과학', '경제경영', '예술'], ST = [['want', '읽고 싶어요'], ['reading', '읽는 중'], ['done', '다 읽었어요']];
 const chips = b => `<div class="chips">${[...new Set([...GEN, ...b.genres])].map(g => `<button type="button" data-g="${esc(g)}" aria-pressed="${b.genres.includes(g)}">${esc(g)}</button>`).join('')}<button type="button" class="dash" id="ng">직접 추가</button></div>`;
